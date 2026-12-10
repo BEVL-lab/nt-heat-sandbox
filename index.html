@@ -140,6 +140,7 @@ label.f{display:block;font-size:12.5px;color:var(--mute);margin:8px 0 4px}
   <label class="tg"><span>Community pins<small>Comments dropped in a meeting</small></span><input type="checkbox" data-layer="pins" checked></label>
   <label class="tg"><span>People<small>Others in the session</small></span><input type="checkbox" data-layer="people" checked></label>
   <label class="tg"><span>Shadows</span><input type="checkbox" data-layer="shadows" checked></label>
+  <div class="sec" id="groundSec" hidden><h3>Ground</h3><div class="seg" id="groundSeg"><button data-g="aerial" aria-pressed="false">Aerial photo</button><button data-g="map" aria-pressed="true">Map</button></div><p class="note" id="groundNote" hidden>Aerial photo: USDA NAIP, September and October 2019, the same year as the LiDAR. Shadows seen in the photo are from the flight day and do not move with the sun set here.</p></div>
   <div class="sec"><h3>Go to</h3><div class="list" id="gotoList"></div></div>
   <div class="sec"><h3>Units</h3><div class="seg" id="unitSeg"><button data-u="ft" aria-pressed="true">Feet</button><button data-u="m" aria-pressed="false">Meters</button></div></div>
 </aside>
@@ -298,7 +299,7 @@ const LAT = 43.040026, LON = -78.872749;          // site center
 const GRID_NORTH = 2.65;                           // true north is 2.65 deg clockwise from grid +Y (README)
 const IS_ARTIFACT = !!(window.claude && typeof window.claude.use === 'function');
 const SHARE_URL = 'https://claude.ai/artifact/Kc3MnVhtvr9kzaUiFC1Cye';
-const EXPECTED_BYTES = 2421985;
+let EXPECTED_BYTES = 2421985;
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -315,8 +316,9 @@ const S = {
   layers: { buildings: true, trees: true, corridors: true, points: true, pins: true, people: true, shadows: true },
   objs: [], myObjs: [], pins: [], kept: [], points: [], ptFilter: 'all',
   nick: '', color: '#ff8a3d',
+  ground: 'aerial',
 };
-try { const u = localStorage.getItem('nt.units'); if (u === 'm' || u === 'ft') S.units = u; S.nick = localStorage.getItem('nt.nick') || ''; } catch (e) { }
+try { const u = localStorage.getItem('nt.units'); if (u === 'm' || u === 'ft') S.units = u; S.nick = localStorage.getItem('nt.nick') || ''; const g = localStorage.getItem('nt.ground'); if (g === 'map' || g === 'aerial') S.ground = g; } catch (e) { }
 const fmtLen = m => S.units === 'ft' ? `${(m * 3.28084).toFixed(m * 3.28084 < 100 ? 1 : 0)} ft` : `${m.toFixed(m < 100 ? 1 : 0)} m`;
 const fmtElev = z => S.units === 'ft' ? `${(z * 3.28084).toFixed(0)} ft` : `${z.toFixed(1)} m`;
 
@@ -1707,7 +1709,7 @@ function renderGuide() {
     sec('Data sources and limits', `<ul>
       <li><b>Trees</b>: ${TR.length / 7 | 0} trees from the project’s LiDAR processing. Height and crown radius are measured; crown base is assumed at 0.25 × height, kept between 2 and 5 m. Crowns are drawn and computed as solid ellipsoids.</li>
       <li><b>Buildings</b>: ${BR.length} buildings with LiDAR heights (kept where height ≥ 1 m; roof = DTM under the footprint + height). ${BLD.footprints ? 'Footprints from the project’s building layer.' : 'Footprint outlines are not loaded yet, so each building is drawn as a block of typical size turned to the nearest street. Heights are real; block shapes and areas are not.'}</li>
-      <li><b>Ground</b>: elevation interpolated on a 10 m grid from the LiDAR ground (DTM) values at trees, buildings and the corridors (median difference 0.08 m at tree bases). The ground color is a schematic drawn from street polygons and tree crowns, not an aerial photo.</li>
+      <li><b>Ground</b>: elevation interpolated on a 10 m grid from the LiDAR ground (DTM) values at trees, buildings and the corridors (median difference 0.08 m at tree bases). ${GROUND.hasAerial ? 'The ground shows either an aerial photo (USDA NAIP, flown Sep 6 and Oct 5, 2019, 0.6 m per pixel, from the USGS National Map; leaves on, the same year as the LiDAR) or a map drawn from street polygons and tree crowns. Switch between them in Layers. Shadows seen in the photo are from the flight day and do not move with the sun set here.' : 'The ground color is a schematic drawn from street polygons and tree crowns, not an aerial photo.'}</li>
       <li><b>Streets</b>: street surfaces and attributes (name, width, pavement, class, lanes) from the NYSDOT roadway inventory, as prepared in the site export.</li>
       <li><b>Corridors</b>: the 5 DEC study corridors (2.63 km), numbered as in the field work: 1 Meadow Dr, 2 Oliver St, 3 River Rd, 4 Schenck St, 5 Twin Cities Memorial Hwy / Division St.</li>
       <li><b>Field data</b>: two site visits in 2026. Jul 24: handheld air temperature, humidity, wind and heat index at three survey nodes per corridor, thermal and ordinary photo pairs (FLIR C5), a street audit per corridor, and HOBO MX2302A loggers set out in radiation shields on stakes (seven have records here; the monitors on corridor 5 have no file). Oct 27: the loggers were collected, with 360° photos (GoPro) and more thermal pairs at seven stops.</li>
@@ -1763,19 +1765,47 @@ function frame(t) {
   requestAnimationFrame(frame);
 }
 
+/* ---------- ground: aerial photo or drawn map ---------- */
+const GROUND = { files: { map: 'data/ground.jpg', aerial: 'data/aerial.jpg' }, bytes: { map: 1059046, aerial: 3906403 }, gain: { map: 1, aerial: 1.15 }, tex: {}, busy: false, hasAerial: true };
+function texFromBlob(blob) { return new Promise((res, rej) => { const url = URL.createObjectURL(blob); new THREE.TextureLoader().load(url, t => { URL.revokeObjectURL(url); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy()); res(t); }, undefined, e => { URL.revokeObjectURL(url); rej(e); }); }); }
+async function firstGround() {
+  if (S.ground === 'aerial') {
+    const extra = GROUND.bytes.aerial - GROUND.bytes.map; EXPECTED_BYTES += extra;
+    try { return { kind: 'aerial', buf: await fetchBuf(GROUND.files.aerial) }; } catch (e) { console.warn('aerial photo not available, using the map ground', e); EXPECTED_BYTES -= extra; GROUND.hasAerial = false; }
+  }
+  return { kind: 'map', buf: await fetchBuf(GROUND.files.map) };
+}
+async function groundTex(kind) {
+  if (GROUND.tex[kind]) return GROUND.tex[kind];
+  const r = await fetch(GROUND.files[kind]); if (!r.ok) throw new Error(GROUND.files[kind] + ' ' + r.status);
+  return GROUND.tex[kind] = await texFromBlob(await r.blob());
+}
+function paintGround() { $('#groundSec').hidden = !GROUND.hasAerial; $$('#groundSeg button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.g === S.ground))); $('#groundNote').hidden = S.ground !== 'aerial'; }
+async function setGround(kind) {
+  if (kind === S.ground || GROUND.busy || !terrainMesh || !GROUND.files[kind]) return;
+  GROUND.busy = true; const old = S.ground;
+  try {
+    const tex = await groundTex(kind);
+    terrainMesh.material.map = tex; terrainMesh.material.color.setScalar(GROUND.gain[kind]); terrainMesh.material.needsUpdate = true; S.ground = kind;
+    if (isTouch && GROUND.tex[old]) { GROUND.tex[old].dispose(); delete GROUND.tex[old]; }
+    try { localStorage.setItem('nt.ground', kind); } catch (e) { }
+  } catch (e) { console.warn(e); if (kind === 'aerial') GROUND.hasAerial = false; toast(kind === 'aerial' ? 'The aerial photo could not be loaded.' : 'The map ground could not be loaded.'); }
+  GROUND.busy = false; paintGround(); poke();
+}
+$('#groundSeg').addEventListener('click', e => { const g = e.target.dataset.g; if (g) setGround(g); });
+
 /* ---------- start ---------- */
 async function main() {
   try {
     setLoad('Loading terrain, trees and buildings');
-    const [meta, arrs, bld, streets, cors, groundBuf, pts, field] = await Promise.all([
-      fetchJSON('data/meta.json'), fetchJSON('data/arrays.json'), fetchJSON('data/buildings.json'), fetchJSON('data/streets.json'), fetchJSON('data/corridors.json'), fetchBuf('data/ground.jpg'),
+    const [meta, arrs, bld, streets, cors, ground, pts, field] = await Promise.all([
+      fetchJSON('data/meta.json'), fetchJSON('data/arrays.json'), fetchJSON('data/buildings.json'), fetchJSON('data/streets.json'), fetchJSON('data/corridors.json'), firstGround(),
       fetch('data/points.json').then(r => r.ok ? r.json() : []).catch(() => []), fetch('data/field/field.json').then(r => r.ok ? r.json() : null).catch(() => null)]);
     const b64 = s => { const bin = atob(s), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u.buffer; };
     M = meta; TH = new Uint16Array(b64(arrs.terrain)); TREES = new Uint16Array(b64(arrs.trees)); TREE_IDS = new Uint32Array(b64(arrs.tree_ids)); BLD = bld; STREETS = streets; CORS = cors; FIELD = field; if (FIELD?.hottestDay) { const hp = $('#hotPreset'); hp.hidden = false; hp.textContent = `Hottest logged day (${fmtWhen(FIELD.hottestDay).replace(/, \d{4}$/, '')})`; }
     setLoad('Building the 3D model');
-    const tex = await new Promise((res, rej) => { const url = URL.createObjectURL(new Blob([groundBuf], { type: 'image/jpeg' })); new THREE.TextureLoader().load(url, t => { URL.revokeObjectURL(url); res(t); }, undefined, rej); });
-    tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
-    buildTerrain(tex); buildBuildings(); buildTrees(); buildCorridors(); buildStreetIndex(); SHADE.build(); syncShadeObjects();
+    const tex = await texFromBlob(new Blob([ground.buf], { type: 'image/jpeg' })); GROUND.tex[ground.kind] = tex; S.ground = ground.kind;
+    buildTerrain(tex); terrainMesh.material.color.setScalar(GROUND.gain[S.ground]); paintGround(); buildBuildings(); buildTrees(); buildCorridors(); buildStreetIndex(); SHADE.build(); syncShadeObjects();
     NET.filePoints = (Array.isArray(pts) ? pts : []).map(p => { if (p && !isFinite(p.X) && isFinite(p.lat) && isFinite(p.lon)) { const [X, Y] = lonLatToSite(+p.lon, +p.lat); return { ...p, X, Y }; } return p; }).filter(p => p && isFinite(p.X) && isFinite(p.Y) && inSite(p.X, p.Y)).map((p, i) => ({ id: p.id || 'f' + i, ...p })); S.points = NET.filePoints.slice();
     S.date = `${todayStr().slice(0, 4)}-07-21`; S.min = 900; DAY = dayInfo(S.date);
     const v = new THREE.Vector3().setFromSpherical(new THREE.Spherical(3300, 0.72, 0.35)); camera.position.copy(v); controls.target.set(0, 0, 0); controls.update();

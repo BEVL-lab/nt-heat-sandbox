@@ -21,6 +21,7 @@ Nothing needs to be installed or built.
 - `index.html`: the sandbox.
 - `assets/`: the BEVL logo, white for the site and black for this page on a light background.
 - `data/`: the 3D model (terrain, 19,259 LiDAR trees, 5,862 buildings, streets, the five study corridors).
+- `data/aerial.jpg`: the aerial photo ground (USDA NAIP, flown Sep 6 and Oct 5, 2019, 0.6 m per pixel, public domain), exported from the USGS National Map for the model extent. `data/ground.jpg` is the drawn map ground. Switch between them in Layers.
 - `data/points.json`: the 16 field points shown as pins.
 - `data/utci_schenck.json`: the Ladybug UTCI results for the 512 m square around Schenck St (July afternoons, 2019 and 2026 trees), shown by the Comfort button.
 - `data/field/`: the field data the pins open.
