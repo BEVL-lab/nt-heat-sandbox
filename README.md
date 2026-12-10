@@ -1,4 +1,17 @@
+<p>
+  <a href="https://archplan.buffalo.edu/research/research-centers/bevl.html">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="assets/bevl-logo-white.png">
+      <img src="assets/bevl-logo-black.png" width="360" alt="University at Buffalo, Building and Environment Visualization Lab, School of Architecture and Planning">
+    </picture>
+  </a>
+</p>
+
 # North Tonawanda Corridor Heat Sandbox: meeting version
+
+Live site: https://bevl-lab.github.io/nt-heat-sandbox/
+
+An interactive 3D model of North Tonawanda, NY, for the NYS DEC street-corridor thermal comfort study by the [Building and Environment Visualization Lab (BEVL)](https://archplan.buffalo.edu/research/research-centers/bevl.html), School of Architecture and Planning, University at Buffalo. Contact: ap-bevl@buffalo.edu
 
 This folder is the whole site. Put it on any static web host and open `index.html`.
 Nothing needs to be installed or built.
@@ -6,6 +19,7 @@ Nothing needs to be installed or built.
 ## What is in it
 
 - `index.html`: the sandbox.
+- `assets/`: the BEVL logo, white for the site and black for this page on a light background.
 - `data/`: the 3D model (terrain, 19,259 LiDAR trees, 5,862 buildings, streets, the five study corridors).
 - `data/points.json`: the 16 field points shown as pins.
 - `data/utci_schenck.json`: the Ladybug UTCI results for the 512 m square around Schenck St (July afternoons, 2019 and 2026 trees), shown by the Comfort button.
