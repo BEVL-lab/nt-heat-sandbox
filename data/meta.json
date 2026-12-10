@@ -1,0 +1,30 @@
+{
+ "frame": "EPSG:6347 (NAD83(2011) / UTM 18N); X = Easting - 183000, Y = Northing - 4770000",
+ "offsetE": 183000.0,
+ "offsetN": 4770000.0,
+ "site": [
+  382.0,
+  943.0,
+  2672.0,
+  4141.0
+ ],
+ "terrain": {
+  "nx": 230,
+  "ny": 321,
+  "step": 10.0,
+  "x0": 382.0,
+  "y0": 943.0,
+  "zoff": 165,
+  "scale": 0.01
+ },
+ "center_lonlat": [
+  -78.872749,
+  43.040026
+ ],
+ "grid_north_deg": -2.65,
+ "counts": {
+  "trees": 19259,
+  "buildings": 5862,
+  "streets": 1032
+ }
+}
